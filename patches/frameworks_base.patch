@@ -1,0 +1,82 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java b/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java
+index 117a7d32..7b0a146b 100644
+--- a/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java
++++ b/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java
+@@ -51,6 +51,7 @@ public class TaskViewThumbnail extends View {
+     Paint mDrawPaint = new Paint();
+     RectF mBitmapRect = new RectF();
+     RectF mLayoutRect = new RectF();
++    Bitmap mBitmap;
+     BitmapShader mBitmapShader;
+     LightingColorFilter mLightingColorFilter = new LightingColorFilter(0xffffffff, 0);
+ 
+@@ -108,6 +109,9 @@ public class TaskViewThumbnail extends View {
+             mLayoutRect.set(0, 0, getWidth(), getHeight());
+             updateThumbnailScale();
+         }
++        if (mTaskBar != null) {
++            updateClipToTaskBar(mTaskBar);
++        }
+     }
+ 
+     @Override
+@@ -115,23 +119,20 @@ public class TaskViewThumbnail extends View {
+         if (mInvisible) {
+             return;
+         }
+-        // Draw the thumbnail with the rounded corners
+-        canvas.drawRoundRect(0, 0, getWidth(), getHeight(),
+-                mConfig.taskViewRoundedCornerRadiusPx,
+-                mConfig.taskViewRoundedCornerRadiusPx, mDrawPaint);
++        if (mBitmap != null) {
++            canvas.drawBitmap(mBitmap, null, mLayoutRect, mDrawPaint);
++        } else {
++            canvas.drawRect(0, 0, getWidth(), getHeight(), mDrawPaint);
++        }
+     }
+ 
+     /** Sets the thumbnail to a given bitmap. */
+     void setThumbnail(Bitmap bm) {
++        mBitmap = bm;
++        mBitmapShader = null;
++        mDrawPaint.setShader(null);
+         if (bm != null) {
+-            mBitmapShader = new BitmapShader(bm, Shader.TileMode.CLAMP,
+-                    Shader.TileMode.CLAMP);
+-            mDrawPaint.setShader(mBitmapShader);
+             mBitmapRect.set(0, 0, bm.getWidth(), bm.getHeight());
+-            updateThumbnailScale();
+-        } else {
+-            mBitmapShader = null;
+-            mDrawPaint.setShader(null);
+         }
+         updateThumbnailPaintFilter();
+     }
+@@ -143,7 +144,7 @@ public class TaskViewThumbnail extends View {
+         }
+         int mul = (int) ((1.0f - mDimAlpha) * mThumbnailAlpha * 255);
+         int add = (int) ((1.0f - mDimAlpha) * (1 - mThumbnailAlpha) * 255);
+-        if (mBitmapShader != null) {
++        if (mBitmap != null) {
+             mLightingColorFilter.setColorMultiply(Color.argb(255, mul, mul, mul));
+             mLightingColorFilter.setColorAdd(Color.argb(0, add, add, add));
+             mDrawPaint.setColorFilter(mLightingColorFilter);
+@@ -167,9 +168,15 @@ public class TaskViewThumbnail extends View {
+     /** Updates the clip rect based on the given task bar. */
+     void updateClipToTaskBar(View taskBar) {
+         mTaskBar = taskBar;
+-        int top = (int) Math.max(0, taskBar.getTranslationY() +
+-                taskBar.getMeasuredHeight() - 1);
+-        mClipRect.set(0, top, getMeasuredWidth(), getMeasuredHeight());
++        int w = getWidth() > 0 ? getWidth() : getMeasuredWidth();
++        int h = getHeight() > 0 ? getHeight() : getMeasuredHeight();
++        if (w <= 0 || h <= 0) {
++            setClipBounds(null);
++            return;
++        }
++        int barH = taskBar.getHeight() > 0 ? taskBar.getHeight() : taskBar.getMeasuredHeight();
++        int top = (int) Math.max(0, taskBar.getTranslationY() + barH - 1);
++        mClipRect.set(0, top, w, h);
+         setClipBounds(mClipRect);
+     }
+ 

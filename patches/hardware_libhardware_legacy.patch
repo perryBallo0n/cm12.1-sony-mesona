@@ -1,0 +1,31 @@
+diff --git a/vibrator/vibrator.c b/vibrator/vibrator.c
+index f946ce1..63e2464 100644
+--- a/vibrator/vibrator.c
++++ b/vibrator/vibrator.c
+@@ -21,7 +21,7 @@
+ #include <fcntl.h>
+ #include <errno.h>
+ 
+-#define THE_DEVICE "/sys/class/timed_output/vibrator/enable"
++#define THE_DEVICE "/sys/class/vibrator/pmic-vib/control"
+ 
+ int vibrator_exists()
+ {
+@@ -33,7 +33,7 @@ int vibrator_exists()
+     }
+ #endif
+ 
+-    fd = open(THE_DEVICE, O_RDWR);
++    fd = open(THE_DEVICE, O_WRONLY);
+     if(fd < 0)
+         return 0;
+     close(fd);
+@@ -51,7 +51,7 @@ static int sendit(int timeout_ms)
+     }
+ #endif
+ 
+-    fd = open(THE_DEVICE, O_RDWR);
++    fd = open(THE_DEVICE, O_WRONLY);
+     if(fd < 0)
+         return errno;
+ 

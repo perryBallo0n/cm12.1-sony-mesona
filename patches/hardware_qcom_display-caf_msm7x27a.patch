@@ -1,0 +1,52 @@
+diff --git a/libgralloc/framebuffer.cpp b/libgralloc/framebuffer.cpp
+index fa81ec1..1f25465 100644
+--- a/libgralloc/framebuffer.cpp
++++ b/libgralloc/framebuffer.cpp
+@@ -88,11 +88,13 @@ static int fb_post(struct framebuffer_device_t* dev, buffer_handle_t buffer)
+         reinterpret_cast<private_module_t*>(dev->common.module);
+     private_handle_t *hnd = static_cast<private_handle_t*>
+         (const_cast<native_handle_t*>(buffer));
++    if (!hnd || !m->framebuffer)
++        return 0;
+     const size_t offset = hnd->base - m->framebuffer->base;
+     m->info.activate = FB_ACTIVATE_VBL;
+     m->info.yoffset = offset / m->finfo.line_length;
+-    if (ioctl(m->framebuffer->fd, FBIOPUT_VSCREENINFO, &m->info) == -1) {
+-        ALOGE("%s: FBIOPUT_VSCREENINFO for primary failed, str: %s",
++    if (ioctl(m->framebuffer->fd, FBIOPAN_DISPLAY, &m->info) == -1) {
++        ALOGE("%s: FBIOPAN_DISPLAY for primary failed, str: %s",
+                 __FUNCTION__, strerror(errno));
+         return -errno;
+     }
+diff --git a/libhwcomposer/hwc.cpp b/libhwcomposer/hwc.cpp
+index 7a723fb..a29cbe4 100644
+--- a/libhwcomposer/hwc.cpp
++++ b/libhwcomposer/hwc.cpp
+@@ -492,7 +492,7 @@ static int hwc_set_primary(hwc_context_t *ctx, hwc_display_contents_1_t* list) {
+         bool copybitDone = false;
+         if(ctx->mCopyBit[dpy])
+             copybitDone = ctx->mCopyBit[dpy]->draw(ctx, list, dpy, &fd);
+-        if(list->numHwLayers > 1)
++        if(list->numHwLayers > 1 && fbLayer->handle)
+             hwc_sync(ctx, list, dpy, fd);
+ 
+         // Dump the layers for primary
+@@ -519,14 +519,16 @@ static int hwc_set_primary(hwc_context_t *ctx, hwc_display_contents_1_t* list) {
+         }
+ 
+ #ifdef USE_MDP3
+-        if (ctx->mFbDev->post(ctx->mFbDev, fbLayer->handle)) {
++        if (hnd && ctx->mFbDev && ctx->mFbDev->post(ctx->mFbDev, hnd)) {
+              ALOGE("%s: ctx->mFbDev->post fail!", __FUNCTION__);
++             ret = -1;
++        }
+ #else
+         if(!Overlay::displayCommit(ctx->dpyAttr[dpy].fd)) {
+             ALOGE("%s: display commit fail for %d dpy!", __FUNCTION__, dpy);
+-#endif
+             ret = -1;
+         }
++#endif
+     }
+ 
+     closeAcquireFds(list);

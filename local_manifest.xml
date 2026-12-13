@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Sony Xperia Miro (mesona / ST23i) - CyanogenMod 12.1 (Android 5.1.1) -->
+  <remove-project name="CyanogenMod/android_device_sony_mesona" />
+  <remove-project name="CyanogenMod/android_device_sony_tamsui-common" />
+  <remove-project name="CyanogenMod/android_kernel_sony_msm7x27a" />
+
+  <project path="device/sony/mesona" name="perryBallo0n/android_device_sony_mesona" remote="github" revision="cm-12.1" />
+  <project path="device/sony/tamsui-common" name="perryBallo0n/android_device_sony_tamsui-common" remote="github" revision="cm-12.1" />
+  <project path="kernel/sony/msm7x27a" name="perryBallo0n/android_kernel_sony_msm7x27a" remote="github" revision="cm-12.1" />
+  <project path="vendor/sony" name="perryBallo0n/proprietary_vendor_sony" remote="github" revision="cm-12.1" />
+</manifest>

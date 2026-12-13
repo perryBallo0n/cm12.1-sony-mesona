@@ -1,0 +1,13 @@
+diff --git a/config/common.mk b/config/common.mk
+index 7957c19..be5dae6 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -37,7 +37,7 @@ endif
+ 
+ ifneq ($(TARGET_BUILD_VARIANT),eng)
+ # Enable ADB authentication
+-ADDITIONAL_DEFAULT_PROPERTIES += ro.adb.secure=1
++ADDITIONAL_DEFAULT_PROPERTIES += ro.adb.secure=0
+ endif
+ 
+ # Copy over the changelog to the device
