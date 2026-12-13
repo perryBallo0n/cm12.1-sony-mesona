@@ -1,0 +1,224 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index f375d85..ce673ca 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -61,6 +61,7 @@
+ 
+     <uses-permission android:name="android.permission.CALL_PHONE" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER" />
++    <uses-permission android:name="android.permission.SET_KEYGUARD_WALLPAPER" />
+     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+     <uses-permission android:name="android.permission.VIBRATE" />
+     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+diff --git a/WallpaperPicker/res/values-ru/strings.xml b/WallpaperPicker/res/values-ru/strings.xml
+index ff43ce8..71ce5a2 100644
+--- a/WallpaperPicker/res/values-ru/strings.xml
++++ b/WallpaperPicker/res/values-ru/strings.xml
+@@ -33,4 +33,9 @@
+     <string name="pick_image" msgid="6704438906027442697">"Выбрать обои"</string>
+     <string name="pick_wallpaper" msgid="4628969645948454559">"Обои"</string>
+     <string name="crop_wallpaper" msgid="4882870800623585836">"Кадрировать обои"</string>
++    <!-- Wallpaper target chooser dialog -->
++    <string name="wallpaper_set_target_title">"Установить обои"</string>
++    <string name="wallpaper_target_home">"Рабочий стол"</string>
++    <string name="wallpaper_target_lock">"Экран блокировки"</string>
++    <string name="wallpaper_target_both">"Оба экрана"</string>
+ </resources>
+diff --git a/WallpaperPicker/res/values/strings.xml b/WallpaperPicker/res/values/strings.xml
+index 1ee3513..636540b 100644
+--- a/WallpaperPicker/res/values/strings.xml
++++ b/WallpaperPicker/res/values/strings.xml
+@@ -50,4 +50,9 @@
+     <string name="pick_wallpaper">Wallpapers</string>
+     <!-- Title of activity for cropping wallpapers -->
+     <string name="crop_wallpaper">Crop wallpaper</string>
++    <!-- Wallpaper target chooser dialog -->
++    <string name="wallpaper_set_target_title">Set wallpaper</string>
++    <string name="wallpaper_target_home">Home screen</string>
++    <string name="wallpaper_target_lock">Lock screen</string>
++    <string name="wallpaper_target_both">Both</string>
+ </resources>
+diff --git a/WallpaperPicker/src/com/android/launcher3/WallpaperCropActivity.java b/WallpaperPicker/src/com/android/launcher3/WallpaperCropActivity.java
+index 4f8e0c6..da7a706 100644
+--- a/WallpaperPicker/src/com/android/launcher3/WallpaperCropActivity.java
++++ b/WallpaperPicker/src/com/android/launcher3/WallpaperCropActivity.java
+@@ -18,8 +18,10 @@ package com.android.launcher3;
+ 
+ import android.app.ActionBar;
+ import android.app.Activity;
++import android.app.AlertDialog;
+ import android.app.WallpaperManager;
+ import android.content.Context;
++import android.content.DialogInterface;
+ import android.content.Intent;
+ import android.content.SharedPreferences;
+ import android.content.res.Configuration;
+@@ -58,6 +60,11 @@ import java.io.InputStream;
+ public class WallpaperCropActivity extends Activity {
+     private static final String LOGTAG = "Launcher3.CropActivity";
+ 
++    public static final int TARGET_HOME = 0;
++    public static final int TARGET_LOCK = 1;
++    public static final int TARGET_BOTH = 2;
++    protected int mWallpaperTarget = TARGET_BOTH;
++
+     protected static final String WALLPAPER_WIDTH_KEY = "wallpaper.width";
+     protected static final String WALLPAPER_HEIGHT_KEY = "wallpaper.height";
+     private static final int DEFAULT_COMPRESS_QUALITY = 90;
+@@ -108,8 +115,13 @@ public class WallpaperCropActivity extends Activity {
+                 new View.OnClickListener() {
+                     @Override
+                     public void onClick(View v) {
+-                        boolean finishActivityWhenDone = true;
+-                        cropImageAndSetWallpaper(imageUri, null, finishActivityWhenDone);
++                        showWallpaperTargetDialog(new Runnable() {
++                            @Override
++                            public void run() {
++                                boolean finishActivityWhenDone = true;
++                                cropImageAndSetWallpaper(imageUri, null, finishActivityWhenDone);
++                            }
++                        });
+                     }
+                 });
+         mSetWallpaperButton = findViewById(R.id.set_wallpaper_button);
+@@ -308,6 +320,24 @@ public class WallpaperCropActivity extends Activity {
+         return 0;
+     }
+ 
++    protected void showWallpaperTargetDialog(final Runnable onTargetChosen) {
++        final CharSequence[] items = {
++            getString(R.string.wallpaper_target_home),
++            getString(R.string.wallpaper_target_lock),
++            getString(R.string.wallpaper_target_both)
++        };
++        new AlertDialog.Builder(this)
++                .setTitle(R.string.wallpaper_set_target_title)
++                .setItems(items, new DialogInterface.OnClickListener() {
++                    @Override
++                    public void onClick(DialogInterface dialog, int which) {
++                        mWallpaperTarget = which;
++                        onTargetChosen.run();
++                    }
++                })
++                .show();
++    }
++
+     protected void setWallpaper(Uri uri, final boolean finishActivityWhenDone) {
+         int rotation = getRotationFromExif(this, uri);
+         BitmapCropTask cropTask = new BitmapCropTask(
+@@ -324,6 +354,7 @@ public class WallpaperCropActivity extends Activity {
+         };
+         cropTask.setOnEndRunnable(onEndCrop);
+         cropTask.setNoCrop(true);
++        cropTask.setTarget(mWallpaperTarget);
+         cropTask.execute();
+     }
+ 
+@@ -350,6 +381,7 @@ public class WallpaperCropActivity extends Activity {
+         };
+         BitmapCropTask cropTask = new BitmapCropTask(this, res, resId,
+                 crop, rotation, outSize.x, outSize.y, true, false, onEndCrop);
++        cropTask.setTarget(mWallpaperTarget);
+         cropTask.execute();
+     }
+ 
+@@ -449,6 +481,7 @@ public class WallpaperCropActivity extends Activity {
+         if (onBitmapCroppedHandler != null) {
+             cropTask.setOnBitmapCropped(onBitmapCroppedHandler);
+         }
++        cropTask.setTarget(mWallpaperTarget);
+         cropTask.execute();
+     }
+ 
+@@ -473,6 +506,7 @@ public class WallpaperCropActivity extends Activity {
+         Resources mResources;
+         OnBitmapCroppedHandler mOnBitmapCroppedHandler;
+         boolean mNoCrop;
++        int mTarget = TARGET_BOTH;
+ 
+         public BitmapCropTask(Context c, String filePath,
+                 RectF cropBounds, int rotation, int outWidth, int outHeight,
+@@ -529,6 +563,24 @@ public class WallpaperCropActivity extends Activity {
+             mNoCrop = value;
+         }
+ 
++        public void setTarget(int target) {
++            mTarget = target;
++        }
++
++        private void applyWallpaperStream(WallpaperManager wallpaperManager, InputStream is)
++                throws IOException {
++            if (mTarget == TARGET_LOCK) {
++                wallpaperManager.setKeyguardStream(is);
++                mContext.sendBroadcast(new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED));
++            } else if (mTarget == TARGET_HOME) {
++                wallpaperManager.setStream(is);
++            } else {
++                wallpaperManager.setStream(is);
++                wallpaperManager.clearKeyguardWallpaper();
++                mContext.sendBroadcast(new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED));
++            }
++        }
++
+         public void setOnEndRunnable(Runnable onEndRunnable) {
+             mOnEndRunnable = onEndRunnable;
+         }
+@@ -592,7 +644,7 @@ public class WallpaperCropActivity extends Activity {
+                 try {
+                     InputStream is = regenerateInputStream();
+                     if (is != null) {
+-                        wallpaperManager.setStream(is);
++                        applyWallpaperStream(wallpaperManager, is);
+                         Utils.closeSilently(is);
+                     }
+                 } catch (IOException e) {
+@@ -788,8 +840,8 @@ public class WallpaperCropActivity extends Activity {
+                     if (mSetWallpaper && wallpaperManager != null) {
+                         try {
+                             byte[] outByteArray = tmpOut.toByteArray();
+-                            wallpaperManager.setStream(new ByteArrayInputStream(outByteArray));
+-                            if (mOnBitmapCroppedHandler != null) {
++                            applyWallpaperStream(wallpaperManager, new ByteArrayInputStream(outByteArray));
++                            if (mOnBitmapCroppedHandler != null && mTarget != TARGET_LOCK) {
+                                 mOnBitmapCroppedHandler.onBitmapCropped(outByteArray);
+                             }
+                         } catch (IOException e) {
+diff --git a/WallpaperPicker/src/com/android/launcher3/WallpaperPickerActivity.java b/WallpaperPicker/src/com/android/launcher3/WallpaperPickerActivity.java
+index 19d5920..cf1223a 100755
+--- a/WallpaperPicker/src/com/android/launcher3/WallpaperPickerActivity.java
++++ b/WallpaperPicker/src/com/android/launcher3/WallpaperPickerActivity.java
+@@ -301,7 +301,17 @@ public class WallpaperPickerActivity extends WallpaperCropActivity {
+         @Override
+         public void onSave(WallpaperPickerActivity a) {
+             try {
+-                WallpaperManager.getInstance(a).clear();
++                WallpaperManager wm = WallpaperManager.getInstance(a);
++                if (a.mWallpaperTarget == TARGET_LOCK) {
++                    wm.clearKeyguardWallpaper();
++                    a.sendBroadcast(new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED));
++                } else if (a.mWallpaperTarget == TARGET_HOME) {
++                    wm.clear();
++                } else {
++                    wm.clear();
++                    wm.clearKeyguardWallpaper();
++                    a.sendBroadcast(new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED));
++                }
+                 a.setResult(RESULT_OK);
+             } catch (IOException e) {
+                 Log.w("Setting wallpaper to default threw exception", e);
+@@ -579,8 +589,13 @@ public class WallpaperPickerActivity extends WallpaperCropActivity {
+                     @Override
+                     public void onClick(View v) {
+                         if (mSelectedTile != null) {
+-                            WallpaperTileInfo info = (WallpaperTileInfo) mSelectedTile.getTag();
+-                            info.onSave(WallpaperPickerActivity.this);
++                            final WallpaperTileInfo info = (WallpaperTileInfo) mSelectedTile.getTag();
++                            showWallpaperTargetDialog(new Runnable() {
++                                @Override
++                                public void run() {
++                                    info.onSave(WallpaperPickerActivity.this);
++                                }
++                            });
+                         } else {
+                             // no tile was selected, so we just finish the activity and go back
+                             setResult(Activity.RESULT_OK);

@@ -80,3 +80,220 @@ index 117a7d32..7b0a146b 100644
          setClipBounds(mClipRect);
      }
  
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java
+index 3e025ca8..8ef9ee70 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java
+@@ -966,8 +966,7 @@ public class PhoneStatusBar extends BaseStatusBar implements DemoMode,
+ 
+         if (!ActivityManager.isHighEndGfx()) {
+             mStatusBarWindowContent.setBackground(null);
+-            mNotificationPanel.setBackground(new FastColorDrawable(context.getResources().getColor(
+-                    R.color.notification_panel_solid_background)));
++            /* Keep notification panel background transparent so lockscreen wallpaper and backdrop remain visible */
+         }
+         if (ENABLE_HEADS_UP) {
+             mHeadsUpNotificationView =
+@@ -3874,6 +3873,7 @@ public class PhoneStatusBar extends BaseStatusBar implements DemoMode,
+             } else if (Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED.equals(action)) {
+                 WallpaperManager wm = (WallpaperManager) mContext.getSystemService(
+                         Context.WALLPAPER_SERVICE);
++                wm.forgetLoadedKeyguardWallpaper();
+                 mKeyguardWallpaper = wm.getKeyguardBitmap();
+                 updateMediaMetaData(true);
+             }
+diff --git a/packages/WallpaperCropper/AndroidManifest.xml b/packages/WallpaperCropper/AndroidManifest.xml
+index 81d10858..b1f989c9 100644
+--- a/packages/WallpaperCropper/AndroidManifest.xml
++++ b/packages/WallpaperCropper/AndroidManifest.xml
+@@ -19,6 +19,7 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+         package="com.android.wallpapercropper" >
+         <uses-permission android:name="android.permission.SET_WALLPAPER" />
++        <uses-permission android:name="android.permission.SET_KEYGUARD_WALLPAPER" />
+         <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+ 
+         <application android:requiredForAllUsers="true">
+diff --git a/packages/WallpaperCropper/res/values-ru/strings.xml b/packages/WallpaperCropper/res/values-ru/strings.xml
+index c9bcb2d3..7106dc0e 100644
+--- a/packages/WallpaperCropper/res/values-ru/strings.xml
++++ b/packages/WallpaperCropper/res/values-ru/strings.xml
+@@ -22,4 +22,9 @@
+     <string name="wallpaper_instructions" msgid="3524143401182707094">"Установить как обои"</string>
+     <string name="wallpaper_load_fail" msgid="4800700444605404650">"Не удалось загрузить изображение"</string>
+     <string name="crop_wallpaper" msgid="4882870800623585836">"Кадрировать обои"</string>
++    <!-- Wallpaper target chooser dialog -->
++    <string name="wallpaper_set_target_title">"Установить обои"</string>
++    <string name="wallpaper_target_home">"Рабочий стол"</string>
++    <string name="wallpaper_target_lock">"Экран блокировки"</string>
++    <string name="wallpaper_target_both">"Оба экрана"</string>
+ </resources>
+diff --git a/packages/WallpaperCropper/res/values/strings.xml b/packages/WallpaperCropper/res/values/strings.xml
+index 091869a4..450af2d5 100644
+--- a/packages/WallpaperCropper/res/values/strings.xml
++++ b/packages/WallpaperCropper/res/values/strings.xml
+@@ -22,4 +22,9 @@
+          usually see this when using another app and trying to set
+          an image as the wallpaper -->
+     <string name="wallpaper_load_fail">Couldn\'t load image as wallpaper</string>
++    <!-- Wallpaper target chooser dialog -->
++    <string name="wallpaper_set_target_title">Set wallpaper</string>
++    <string name="wallpaper_target_home">Home screen</string>
++    <string name="wallpaper_target_lock">Lock screen</string>
++    <string name="wallpaper_target_both">Both</string>
+ </resources>
+diff --git a/packages/WallpaperCropper/src/com/android/wallpapercropper/WallpaperCropActivity.java b/packages/WallpaperCropper/src/com/android/wallpapercropper/WallpaperCropActivity.java
+index 7ee1b098..ff4e1bc6 100644
+--- a/packages/WallpaperCropper/src/com/android/wallpapercropper/WallpaperCropActivity.java
++++ b/packages/WallpaperCropper/src/com/android/wallpapercropper/WallpaperCropActivity.java
+@@ -18,8 +18,10 @@ package com.android.wallpapercropper;
+ 
+ import android.app.ActionBar;
+ import android.app.Activity;
++import android.app.AlertDialog;
+ import android.app.WallpaperManager;
+ import android.content.Context;
++import android.content.DialogInterface;
+ import android.content.Intent;
+ import android.content.SharedPreferences;
+ import android.content.res.Configuration;
+@@ -58,6 +60,11 @@ import java.io.InputStream;
+ public class WallpaperCropActivity extends Activity {
+     private static final String LOGTAG = "Launcher3.CropActivity";
+ 
++    public static final int TARGET_HOME = 0;
++    public static final int TARGET_LOCK = 1;
++    public static final int TARGET_BOTH = 2;
++    protected int mWallpaperTarget = TARGET_BOTH;
++
+     protected static final String WALLPAPER_WIDTH_KEY = "wallpaper.width";
+     protected static final String WALLPAPER_HEIGHT_KEY = "wallpaper.height";
+     private static final int DEFAULT_COMPRESS_QUALITY = 90;
+@@ -108,13 +115,18 @@ public class WallpaperCropActivity extends Activity {
+                 new View.OnClickListener() {
+                     @Override
+                     public void onClick(View v) {
+-                        boolean finishActivityWhenDone = true;
+-                        cropImageAndSetWallpaper(imageUri, null, finishActivityWhenDone);
+-                        Intent intent = new Intent("android.drmservice.intent.action.SET_WALLPAPER");
+-                        intent.putExtra("DRM_TYPE", "OMAV1");
+-                        intent.putExtra("DRM_FILE_PATH", imageUri.toString());
+-                        WallpaperCropActivity.this.sendBroadcast(intent);
+-                        Log.e(LOGTAG, "imgUri=="+imageUri);
++                        showWallpaperTargetDialog(new Runnable() {
++                            @Override
++                            public void run() {
++                                boolean finishActivityWhenDone = true;
++                                cropImageAndSetWallpaper(imageUri, null, finishActivityWhenDone);
++                                Intent intent = new Intent("android.drmservice.intent.action.SET_WALLPAPER");
++                                intent.putExtra("DRM_TYPE", "OMAV1");
++                                intent.putExtra("DRM_FILE_PATH", imageUri.toString());
++                                WallpaperCropActivity.this.sendBroadcast(intent);
++                                Log.e(LOGTAG, "imgUri=="+imageUri);
++                            }
++                        });
+                     }
+                 });
+         mSetWallpaperButton = findViewById(R.id.set_wallpaper_button);
+@@ -313,6 +325,24 @@ public class WallpaperCropActivity extends Activity {
+         return 0;
+     }
+ 
++    protected void showWallpaperTargetDialog(final Runnable onTargetChosen) {
++        final CharSequence[] items = {
++            getString(R.string.wallpaper_target_home),
++            getString(R.string.wallpaper_target_lock),
++            getString(R.string.wallpaper_target_both)
++        };
++        new AlertDialog.Builder(this)
++                .setTitle(R.string.wallpaper_set_target_title)
++                .setItems(items, new DialogInterface.OnClickListener() {
++                    @Override
++                    public void onClick(DialogInterface dialog, int which) {
++                        mWallpaperTarget = which;
++                        onTargetChosen.run();
++                    }
++                })
++                .show();
++    }
++
+     protected void setWallpaper(String filePath, final boolean finishActivityWhenDone) {
+         int rotation = getRotationFromExif(filePath);
+         BitmapCropTask cropTask = new BitmapCropTask(
+@@ -328,6 +358,7 @@ public class WallpaperCropActivity extends Activity {
+         };
+         cropTask.setOnEndRunnable(onEndCrop);
+         cropTask.setNoCrop(true);
++        cropTask.setTarget(mWallpaperTarget);
+         cropTask.execute();
+     }
+ 
+@@ -351,6 +382,7 @@ public class WallpaperCropActivity extends Activity {
+         };
+         BitmapCropTask cropTask = new BitmapCropTask(this, res, resId,
+                 crop, rotation, outSize.x, outSize.y, true, false, onEndCrop);
++        cropTask.setTarget(mWallpaperTarget);
+         cropTask.execute();
+     }
+ 
+@@ -447,6 +479,7 @@ public class WallpaperCropActivity extends Activity {
+         if (onBitmapCroppedHandler != null) {
+             cropTask.setOnBitmapCropped(onBitmapCroppedHandler);
+         }
++        cropTask.setTarget(mWallpaperTarget);
+         cropTask.execute();
+     }
+ 
+@@ -471,6 +504,7 @@ public class WallpaperCropActivity extends Activity {
+         Resources mResources;
+         OnBitmapCroppedHandler mOnBitmapCroppedHandler;
+         boolean mNoCrop;
++        int mTarget = TARGET_BOTH;
+ 
+         public BitmapCropTask(Context c, String filePath,
+                 RectF cropBounds, int rotation, int outWidth, int outHeight,
+@@ -527,6 +561,24 @@ public class WallpaperCropActivity extends Activity {
+             mNoCrop = value;
+         }
+ 
++        public void setTarget(int target) {
++            mTarget = target;
++        }
++
++        private void applyWallpaperStream(WallpaperManager wallpaperManager, InputStream is)
++                throws IOException {
++            if (mTarget == TARGET_LOCK) {
++                wallpaperManager.setKeyguardStream(is);
++                mContext.sendBroadcast(new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED));
++            } else if (mTarget == TARGET_HOME) {
++                wallpaperManager.setStream(is);
++            } else {
++                wallpaperManager.setStream(is);
++                wallpaperManager.clearKeyguardWallpaper();
++                mContext.sendBroadcast(new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED));
++            }
++        }
++
+         public void setOnEndRunnable(Runnable onEndRunnable) {
+             mOnEndRunnable = onEndRunnable;
+         }
+@@ -590,7 +642,7 @@ public class WallpaperCropActivity extends Activity {
+                 try {
+                     InputStream is = regenerateInputStream();
+                     if (is != null) {
+-                        wallpaperManager.setStream(is);
++                        applyWallpaperStream(wallpaperManager, is);
+                         Utils.closeSilently(is);
+                     }
+                 } catch (IOException e) {
+@@ -786,8 +838,8 @@ public class WallpaperCropActivity extends Activity {
+                     if (mSetWallpaper && wallpaperManager != null) {
+                         try {
+                             byte[] outByteArray = tmpOut.toByteArray();
+-                            wallpaperManager.setStream(new ByteArrayInputStream(outByteArray));
+-                            if (mOnBitmapCroppedHandler != null) {
++                            applyWallpaperStream(wallpaperManager, new ByteArrayInputStream(outByteArray));
++                            if (mOnBitmapCroppedHandler != null && mTarget != TARGET_LOCK) {
+                                 mOnBitmapCroppedHandler.onBitmapCropped(outByteArray);
+                             }
+                         } catch (IOException e) {

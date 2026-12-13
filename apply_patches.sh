@@ -22,5 +22,6 @@ apply_one "hardware/qcom/display-caf/msm7x27a" "hardware_qcom_display-caf_msm7x2
 apply_one "hardware/ril" "hardware_ril.patch"
 apply_one "vendor/cm" "vendor_cm.patch"
 apply_one "packages/apps/Settings" "packages_apps_Settings.patch"
+apply_one "packages/apps/Trebuchet" "packages_apps_Trebuchet.patch"
 
 echo "All patches applied cleanly."
