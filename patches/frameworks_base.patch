@@ -1,3 +1,17 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/ImageWallpaper.java b/packages/SystemUI/src/com/android/systemui/ImageWallpaper.java
+index 9746595b..4f481dd4 100644
+--- a/packages/SystemUI/src/com/android/systemui/ImageWallpaper.java
++++ b/packages/SystemUI/src/com/android/systemui/ImageWallpaper.java
+@@ -79,7 +79,8 @@ public class ImageWallpaper extends WallpaperService {
+         //noinspection PointlessBooleanExpression,ConstantConditions
+         if (FIXED_SIZED_SURFACE && USE_OPENGL) {
+             if (!isEmulator()) {
+-                mIsHwAccelerated = ActivityManager.isHighEndGfx();
++                /* Keep Canvas wallpaper rendering on low-RAM MSM7x27a even when persist.sys.force_highendgfx is true */
++                mIsHwAccelerated = false;
+             }
+         }
+     }
 diff --git a/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java b/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java
 index 117a7d32..7b0a146b 100644
 --- a/packages/SystemUI/src/com/android/systemui/recents/views/TaskViewThumbnail.java
@@ -80,6 +94,53 @@ index 117a7d32..7b0a146b 100644
          setClipBounds(mClipRect);
      }
  
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationPanelView.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationPanelView.java
+index 5c720309..ced2af3e 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationPanelView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationPanelView.java
+@@ -423,13 +423,17 @@ public class NotificationPanelView extends PanelView implements
+                     : mKeyguardStatusBar.getHeight() + mNotificationTopPadding;
+             mTopPaddingAdjustment = 0;
+         } else {
++            int statusHeight = mKeyguardStatusView.getHeight();
++            if (statusHeight <= 0) {
++                statusHeight = mKeyguardStatusView.getMeasuredHeight();
++            }
+             mClockPositionAlgorithm.setup(
+                     mStatusBar.getMaxKeyguardNotifications(),
+                     getMaxPanelHeight(),
+                     getExpandedHeight(),
+                     mNotificationStackScroller.getNotGoneChildCount(),
+                     getHeight(),
+-                    mKeyguardStatusView.getHeight(),
++                    statusHeight,
+                     mEmptyDragAmount);
+             mClockPositionAlgorithm.run(mClockPositionResult);
+             if (animate || mClockAnimator != null) {
+@@ -439,6 +443,13 @@ public class NotificationPanelView extends PanelView implements
+             }
+             updateClock(mClockPositionResult.clockAlpha, mClockPositionResult.clockScale);
+             stackScrollerPadding = mClockPositionResult.stackScrollerPadding;
++            if (!mQsExpanded && !mQsExpandImmediate
++                    && getExpandedFraction() >= 0.95f && statusHeight > 0) {
++                int minPadding = mClockPositionResult.clockY + statusHeight + mNotificationTopPadding;
++                if (stackScrollerPadding < minPadding) {
++                    stackScrollerPadding = minPadding;
++                }
++            }
+             mTopPaddingAdjustment = mClockPositionResult.stackScrollerPaddingAdjustment;
+         }
+         mNotificationStackScroller.setIntrinsicPadding(stackScrollerPadding);
+@@ -959,6 +970,9 @@ public class NotificationPanelView extends PanelView implements
+         mStatusBarState = statusBarState;
+         mKeyguardShowing = keyguardShowing;
+         updateQsState();
++        if (statusBarState == StatusBarState.KEYGUARD) {
++            positionClockAndNotifications();
++        }
+         if (goingToFullShade) {
+             animateHeaderSlidingIn();
+         }
 diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java
 index 3e025ca8..8ef9ee70 100644
 --- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBar.java
