@@ -21,5 +21,6 @@ apply_one "hardware/qcom/audio-caf/msm7x27a" "hardware_qcom_audio-caf_msm7x27a.p
 apply_one "hardware/qcom/display-caf/msm7x27a" "hardware_qcom_display-caf_msm7x27a.patch"
 apply_one "hardware/ril" "hardware_ril.patch"
 apply_one "vendor/cm" "vendor_cm.patch"
+apply_one "packages/apps/Settings" "packages_apps_Settings.patch"
 
 echo "All patches applied cleanly."

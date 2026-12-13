@@ -1,0 +1,257 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 379ef47..f933e9e 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -8,6 +8,7 @@
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
++    <uses-permission android:name="android.permission.SET_KEYGUARD_WALLPAPER" />
+     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+     <uses-permission android:name="android.permission.DEVICE_POWER" />
+     <uses-permission android:name="android.permission.CHANGE_CONFIGURATION" />
+diff --git a/res/values-ru/cm_strings.xml b/res/values-ru/cm_strings.xml
+index e617163..68643a0 100644
+--- a/res/values-ru/cm_strings.xml
++++ b/res/values-ru/cm_strings.xml
+@@ -1216,4 +1216,13 @@
+ <b>Последнее обновление:</b> <xliff:g id="date">%3$s</xliff:g>]]></string>
+   <string name="quick_settings_reset_message">Сбросить настройки плиток?</string>
+   <string name="hardware_version_title">Версия оборудования</string>
++  <!-- Lock screen wallpaper -->
++  <string name="lockscreen_wallpaper_title">Обои экрана блокировки</string>
++  <string name="lockscreen_wallpaper_summary_set">Установлены отдельные обои</string>
++  <string name="lockscreen_wallpaper_summary_default">Как на рабочем столе</string>
++  <string name="lockscreen_wallpaper_select">Выбрать изображение</string>
++  <string name="lockscreen_wallpaper_reset">Сбросить (как на рабочем столе)</string>
++  <string name="lockscreen_wallpaper_set_success">Обои экрана блокировки установлены</string>
++  <string name="lockscreen_wallpaper_set_error">Не удалось установить обои</string>
++  <string name="lockscreen_wallpaper_reset_success">Обои экрана блокировки сброшены</string>
+ </resources>
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 58802b6..7ad6847 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -1422,4 +1422,13 @@
+ 
+     <string name="hardware_version_title">Hardware version</string>
+     <string name="hardware_version_value" translatable="false"></string>
++    <!-- Lock screen wallpaper -->
++    <string name="lockscreen_wallpaper_title">Lock screen wallpaper</string>
++    <string name="lockscreen_wallpaper_summary_set">Custom image set</string>
++    <string name="lockscreen_wallpaper_summary_default">Same as home screen</string>
++    <string name="lockscreen_wallpaper_select">Select image</string>
++    <string name="lockscreen_wallpaper_reset">Reset to default</string>
++    <string name="lockscreen_wallpaper_set_success">Lock screen wallpaper updated</string>
++    <string name="lockscreen_wallpaper_set_error">Failed to set lock screen wallpaper</string>
++    <string name="lockscreen_wallpaper_reset_success">Lock screen wallpaper reset</string>
+ </resources>
+diff --git a/src/com/android/settings/lockscreen/LockScreenSettings.java b/src/com/android/settings/lockscreen/LockScreenSettings.java
+index 9704b46..fbdfe32 100644
+--- a/src/com/android/settings/lockscreen/LockScreenSettings.java
++++ b/src/com/android/settings/lockscreen/LockScreenSettings.java
+@@ -18,12 +18,19 @@ package com.android.settings.lockscreen;
+ 
+ import android.app.Activity;
+ import android.app.ActivityManager;
++import android.app.AlertDialog;
++import android.app.WallpaperManager;
+ import android.app.admin.DevicePolicyManager;
+ import android.content.Context;
++import android.content.DialogInterface;
+ import android.content.Intent;
+ import android.content.pm.PackageManager;
+ import android.content.pm.UserInfo;
+ import android.content.res.Resources;
++import android.graphics.Bitmap;
++import android.graphics.BitmapFactory;
++import android.media.ThumbnailUtils;
++import android.net.Uri;
+ import android.os.Bundle;
+ import android.os.UserHandle;
+ import android.os.UserManager;
+@@ -37,7 +44,9 @@ import android.provider.Settings;
+ import android.security.KeyStore;
+ import android.service.trust.TrustAgentService;
+ import android.telephony.TelephonyManager;
++import android.util.DisplayMetrics;
+ import android.util.Log;
++import android.widget.Toast;
+ 
+ import com.android.internal.widget.LockPatternUtils;
+ import com.android.settings.ChooseLockSettingsHelper;
+@@ -51,6 +60,7 @@ import com.android.settings.search.Index;
+ import com.android.settings.search.Indexable;
+ import com.android.settings.search.SearchIndexableRaw;
+ 
++import java.io.InputStream;
+ import java.util.ArrayList;
+ import java.util.List;
+ 
+@@ -77,12 +87,15 @@ public class LockScreenSettings extends SettingsPreferenceFragment
+     private static final String KEY_POWER_INSTANTLY_LOCKS = "power_button_instantly_locks";
+     private static final String KEY_TRUST_AGENT = "trust_agent";
+     private static final String KEY_MANAGE_TRUST_AGENTS = "manage_trust_agents";
++    private static final String TAG = "LockScreenSettings";
+     private static final String KEY_SHOW_VISUALIZER = "lockscreen_visualizer";
+     private static final String KEY_MANAGE_FINGERPRINTS = "manage_fingerprints";
++    private static final String KEY_LOCKSCREEN_WALLPAPER = "lockscreen_wallpaper";
+ 
+     private static final int SET_OR_CHANGE_LOCK_METHOD_REQUEST = 123;
+     private static final int CONFIRM_EXISTING_FOR_BIOMETRIC_WEAK_IMPROVE_REQUEST = 124;
+     private static final int CONFIRM_EXISTING_FOR_BIOMETRIC_WEAK_LIVELINESS_OFF = 125;
++    private static final int REQUEST_PICK_LOCKSCREEN_WALLPAPER = 200;
+ 
+ 
+     private static final String TRUST_AGENT_CLICK_INTENT = "trust_agent_click_intent";
+@@ -276,6 +289,24 @@ public class LockScreenSettings extends SettingsPreferenceFragment
+             }
+         }
+ 
++        PreferenceGroup wallpaperCategory = (PreferenceGroup)
++                root.findPreference(KEY_GENERAL_CATEGORY);
++        if (wallpaperCategory != null && mIsPrimary) {
++            final Preference wallpaperPref = new Preference(getActivity());
++            wallpaperPref.setKey(KEY_LOCKSCREEN_WALLPAPER);
++            wallpaperPref.setTitle(R.string.lockscreen_wallpaper_title);
++            wallpaperPref.setPersistent(false);
++            updateLockscreenWallpaperSummary(wallpaperPref);
++            wallpaperPref.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
++                @Override
++                public boolean onPreferenceClick(Preference preference) {
++                    showLockscreenWallpaperDialog(wallpaperPref);
++                    return true;
++                }
++            });
++            wallpaperCategory.addPreference(wallpaperPref);
++        }
++
+         for (int i = 0; i < SWITCH_PREFERENCE_KEYS.length; i++) {
+             final Preference pref = findPreference(SWITCH_PREFERENCE_KEYS[i]);
+             if (pref != null) pref.setOnPreferenceChangeListener(this);
+@@ -436,10 +467,125 @@ public class LockScreenSettings extends SettingsPreferenceFragment
+             Index.getInstance(
+                     getActivity().getApplicationContext()).updateFromClassNameResource(
+                     LockScreenSettings.class.getName(), true, true);
++        } else if (requestCode == REQUEST_PICK_LOCKSCREEN_WALLPAPER) {
++            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
++                applyLockscreenWallpaper(data.getData());
++            }
++            return;
+         }
+         createPreferenceHierarchy();
+     }
+ 
++    private void updateLockscreenWallpaperSummary(Preference pref) {
++        if (pref == null || getActivity() == null) return;
++        WallpaperManager wm = WallpaperManager.getInstance(getActivity());
++        pref.setSummary(wm.getKeyguardBitmap() != null
++                ? R.string.lockscreen_wallpaper_summary_set
++                : R.string.lockscreen_wallpaper_summary_default);
++    }
++
++    private void showLockscreenWallpaperDialog(final Preference wallpaperPref) {
++        CharSequence[] items = {
++            getString(R.string.lockscreen_wallpaper_select),
++            getString(R.string.lockscreen_wallpaper_reset)
++        };
++        new AlertDialog.Builder(getActivity())
++                .setTitle(R.string.lockscreen_wallpaper_title)
++                .setItems(items, new DialogInterface.OnClickListener() {
++                    @Override
++                    public void onClick(DialogInterface dialog, int which) {
++                        if (which == 0) {
++                            Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
++                            pickIntent.setType("image/*");
++                            pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
++                            startActivityForResult(
++                                    Intent.createChooser(pickIntent,
++                                            getString(R.string.lockscreen_wallpaper_select)),
++                                    REQUEST_PICK_LOCKSCREEN_WALLPAPER);
++                        } else if (which == 1) {
++                            WallpaperManager wm = WallpaperManager.getInstance(getActivity());
++                            wm.clearKeyguardWallpaper();
++                            getActivity().sendBroadcastAsUser(
++                                    new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED),
++                                    UserHandle.ALL);
++                            updateLockscreenWallpaperSummary(wallpaperPref);
++                            Toast.makeText(getActivity(),
++                                    R.string.lockscreen_wallpaper_reset_success,
++                                    Toast.LENGTH_SHORT).show();
++                        }
++                    }
++                })
++                .show();
++    }
++
++    private void applyLockscreenWallpaper(Uri uri) {
++        Context context = getActivity();
++        if (context == null) return;
++        InputStream in = null;
++        Bitmap decoded = null;
++        Bitmap cropped = null;
++        try {
++            BitmapFactory.Options opts = new BitmapFactory.Options();
++            opts.inJustDecodeBounds = true;
++            in = context.getContentResolver().openInputStream(uri);
++            if (in == null) {
++                throw new IllegalStateException("Cannot open image URI");
++            }
++            BitmapFactory.decodeStream(in, null, opts);
++            in.close();
++            in = null;
++
++            int maxDim = Math.max(opts.outWidth, opts.outHeight);
++            int sampleSize = 1;
++            while (maxDim / sampleSize > 960) {
++                sampleSize *= 2;
++            }
++
++            BitmapFactory.Options decOpts = new BitmapFactory.Options();
++            decOpts.inSampleSize = sampleSize;
++            in = context.getContentResolver().openInputStream(uri);
++            decoded = BitmapFactory.decodeStream(in, null, decOpts);
++            in.close();
++            in = null;
++
++            if (decoded == null) {
++                throw new IllegalStateException("Decoded bitmap is null");
++            }
++
++            DisplayMetrics dm = getResources().getDisplayMetrics();
++            cropped = ThumbnailUtils.extractThumbnail(
++                    decoded, dm.widthPixels, dm.heightPixels,
++                    ThumbnailUtils.OPTIONS_RECYCLE_INPUT);
++            decoded = null;
++
++            WallpaperManager wm = WallpaperManager.getInstance(context);
++            wm.setKeyguardBitmap(cropped);
++            wm.forgetLoadedKeyguardWallpaper();
++            context.sendBroadcastAsUser(
++                    new Intent(Intent.ACTION_KEYGUARD_WALLPAPER_CHANGED),
++                    UserHandle.ALL);
++            updateLockscreenWallpaperSummary(findPreference(KEY_LOCKSCREEN_WALLPAPER));
++            Toast.makeText(context,
++                    R.string.lockscreen_wallpaper_set_success,
++                    Toast.LENGTH_SHORT).show();
++        } catch (Exception e) {
++            Log.e(TAG, "Failed to set lock screen wallpaper", e);
++            Toast.makeText(context,
++                    R.string.lockscreen_wallpaper_set_error,
++                    Toast.LENGTH_SHORT).show();
++        } finally {
++            if (in != null) {
++                try { in.close(); } catch (Exception ignored) {}
++            }
++            if (decoded != null && !decoded.isRecycled()) {
++                decoded.recycle();
++            }
++            if (cropped != null && !cropped.isRecycled()) {
++                cropped.recycle();
++            }
++        }
++    }
++
+     @Override
+     public boolean onPreferenceChange(Preference preference, Object value) {
+         boolean result = true;
