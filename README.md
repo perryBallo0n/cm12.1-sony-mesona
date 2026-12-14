@@ -12,12 +12,11 @@
 - **Обои, строка состояния и экран блокировки**: встроенный выбор/сброс обоев блокировки в **Настройки → Экран блокировки → Обои экрана блокировки**, 3-вариантный диалог установки (**Рабочий стол / Экран блокировки / Оба экрана**) в `Trebuchet` и `WallpaperCropper`, прозрачная строка состояния (`persist.sys.force_highendgfx=true` + `ro.config.low_ram=true`) и корректное позиционирование уведомлений под часами.
 - **Bluetooth (`BCM4330B1`)**: добавлены профильный конфиг `vnd_mesona.txt` (`/dev/ttyHS0`, `/system/etc/bcm4330/`) и `bdroid_buildcfg.h` (`Xperia Miro`, отключён проблемный BLE на старой прошивке BCM4330 для корректного отображения имён Classic BT-устройств вместо голых MAC-адресов). Исправлен мгновенный запуск диалога подтверждения приёма файлов OPP (`FLAG_RECEIVER_FOREGROUND` в `packages/apps/Bluetooth`).
 - **GPS (`gps.msm7x27a.so` + `libloc_api-rpc-qc.so`)**: подключён Qualcomm LOC API v50001 поверх ONCRPC (`librpc.so`, `libcommondefs.so`, `/dev/oncrpc/3000008c:00050000`).
-- **Камеры и кодеки**: фото на основной `isx006` (5 МП) и фронтальной `mt9v115` работают; очищен `media_codecs.xml` (удалены несуществующие `OMX.qcom.*`/`OMX.ittiam.*`, оставлены рабочие `OMX.google.*` и `media_codecs_ffmpeg.xml`), в `media_profiles.xml` частота выровнена на поддерживаемые `15/30 fps`.
+- **Камеры, видеозапись и кодеки**: фото на основной `isx006` (5 МП) и фронтальной `mt9v115`, а также запись видео (`320×240 @ 15 fps`, H.264 `OMX.google.h264.encoder` Level 2 + аудио) работают; очищен `media_codecs.xml` и настроены `media_profiles.xml`.
 - **Датчики, LED, вибро, Wi-Fi, USB/MTP, RIL**: акселерометр `bma250`, датчик приближения `qpdss702`, компас `akm8975`; `liblights` + `vibrator_hal`; Wi-Fi `bcmdhd`, MTP `mtp_boot_fix.sh`; программный стек RIL (`qmuxd`/`netmgrd`/`rild`, v6 request/unsol guard, 408-байтная `RIL_CardStatus`).
 - **Recovery и OTA `.zip`**: исправлен `recovery.fstab` (формат v2) и `releasetools/common.py` для сборки flashable `.zip`.
 
 ### Известные ограничения / Known Limitations
-- **Запись видео (`Camera2`)**: `CameraSource` и аудиокодек запускаются на `15 fps`, однако видеодорожка на программном `OMX.google.h264.encoder` пока завершается с ошибкой `MediaRecorder -1007` (фотосъёмка на обе камеры и воспроизведение медиа работают).
 - **FM-радио** не включено: BCM4330 использует проприетарный Broadcom `btld` (`libfmradio.brcm-prop_rx.so`), несовместимый с AOSP/CM Bluedroid без отдельного ядерного V4L2-драйвера.
 - **SIM / microSD**: программный стек модема RIL/UIM поднят, однако на тестовом экземпляре физически повреждены контакты SIM-лотка (`card_error: 3`) и неисправна microSD-карта — живой тест звонков, мобильных данных и внешней SD не проводился.
 
