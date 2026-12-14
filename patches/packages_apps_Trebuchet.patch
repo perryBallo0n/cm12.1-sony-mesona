@@ -1,3 +1,16 @@
+diff --git a/Android.mk b/Android.mk
+index 243ed88..9336b73 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -47,7 +47,7 @@ LOCAL_PRIVILEGED_MODULE := true
+ 
+ LOCAL_AAPT_FLAGS += --rename-manifest-package com.cyanogenmod.trebuchet
+ 
+-LOCAL_OVERRIDES_PACKAGES := Launcher3
++LOCAL_OVERRIDES_PACKAGES := Launcher3 Terminal AudioFX LockClock CMUpdater CellBroadcastReceiver BasicDreams ManagedProvisioning PicoTts PrintSpooler SharedStorageBackup
+ 
+ LOCAL_PROGUARD_FLAG_FILES := proguard.flags
+ LOCAL_PROGUARD_ENABLED := full
 diff --git a/AndroidManifest.xml b/AndroidManifest.xml
 index f375d85..ce673ca 100644
 --- a/AndroidManifest.xml

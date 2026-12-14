@@ -1,0 +1,69 @@
+diff --git a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/Android.mk b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/Android.mk
+index bb3d924..9411faa 100644
+--- a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/Android.mk
++++ b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/Android.mk
+@@ -42,7 +42,7 @@ LOCAL_C_INCLUDES:= \
+     $(TARGET_OUT_HEADERS)/libcommondefs/rpcgen/inc \
+     $(TARGET_OUT_HEADERS)/librpc \
+     $(TARGET_OUT_HEADERS)/libloc-rpc/rpc_inc \
+-    $(TOP)/hardware/msm7k/librpc
++    $(firstword $(TARGET_SPECIFIC_HEADER_PATH))/librpc
+ 
+ LOCAL_COPY_HEADERS_TO:= libloc_api-rpc-qc/$(RPC_INC)
+ LOCAL_COPY_HEADERS:= \
+diff --git a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/rpc_inc/LocApiRpc.h b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/rpc_inc/LocApiRpc.h
+index 01d67f4..d77eb69 100644
+--- a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/rpc_inc/LocApiRpc.h
++++ b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/rpc_inc/LocApiRpc.h
+@@ -70,7 +70,8 @@ protected:
+ 
+ public:
+     LocApiRpc(const MsgTask* msgTask,
+-              LOC_API_ADAPTER_EVENT_MASK_T exMask);
++              LOC_API_ADAPTER_EVENT_MASK_T exMask,
++              ContextBase* context);
+     ~LocApiRpc();
+ 
+     virtual int locEventCB(rpc_loc_client_handle_type client_handle,
+diff --git a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/src/LocApiRpc.cpp b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/src/LocApiRpc.cpp
+index 87d6b7c..f18183f 100644
+--- a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/src/LocApiRpc.cpp
++++ b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-glue/src/LocApiRpc.cpp
+@@ -1421,7 +1421,7 @@ int LocApiRpc::setGpsLock(LOC_GPS_LOCK_MASK lockMask)
+     LOC_LOGD("%s:%d]: lock: %x\n", __func__, __LINE__, lockMask);
+     ioctl_data.rpc_loc_ioctl_data_u_type_u.engine_lock = convertGpsLockMask(lockMask);
+     ioctl_data.disc = RPC_LOC_IOCTL_SET_ENGINE_LOCK;
+-    ret_val = loc_eng_ioctl (loc_eng_data.client_handle,
++    ret_val = loc_eng_ioctl (client_handle,
+                             RPC_LOC_IOCTL_SET_ENGINE_LOCK,
+                             &ioctl_data,
+                             LOC_IOCTL_DEFAULT_TIMEOUT,
+@@ -1443,13 +1443,13 @@ int LocApiRpc :: getGpsLock()
+     boolean ret_val;
+     int ret=0;
+     LOC_LOGD("%s:%d]: Enter\n", __func__, __LINE__);
+-    ret_val = loc_eng_ioctl (loc_eng_data.client_handle,
++    ret_val = loc_eng_ioctl (client_handle,
+                             RPC_LOC_IOCTL_GET_ENGINE_LOCK,
+                             &ioctl_data,
+                             LOC_IOCTL_DEFAULT_TIMEOUT,
+                             &callback_payload);
+     if(ret_val == TRUE) {
+-        ret = (int)callback_payload.data.engine_lock;
++        ret = (int)callback_payload.data.rpc_loc_ioctl_callback_data_u_type_u.engine_lock;
+         LOC_LOGD("%s:%d]: Lock type: %d\n", __func__, __LINE__, ret);
+     }
+     else {
+diff --git a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-stub/Android.mk b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-stub/Android.mk
+index c0987e6..cbea429 100644
+--- a/loc_api/libloc_api-rpc-50001/libloc_api-rpc-stub/Android.mk
++++ b/loc_api/libloc_api-rpc-50001/libloc_api-rpc-stub/Android.mk
+@@ -20,7 +20,7 @@ LOCAL_SRC_FILES += \
+     src/loc_api_rpcgen_clnt.c \
+     src/loc_api_rpcgen_xdr.c
+ 
+-LOCAL_C_INCLUDES += hardware/msm7k/librpc
++LOCAL_C_INCLUDES += $(firstword $(TARGET_SPECIFIC_HEADER_PATH))/librpc
+ LOCAL_C_INCLUDES += $(LOC_RPCGEN_APIS_PATH)/../../SHARED_LIBRARIES/libcommondefs_intermediates/inc
+ LOCAL_C_INCLUDES += $(LOCAL_PATH)/inc
+ LOCAL_C_INCLUDES += $(TARGET_OUT_HEADERS)/libcommondefs/rpcgen/inc

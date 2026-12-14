@@ -11,3 +11,16 @@ index ce910fb..e4b6a00 100644
  javac_version := $(shell echo '$(javac_version_str)' | grep '[ "]1\.7[\. "$$]')
  else # if LEGACY_USE_JAVA6
  required_version := "1.6.x"
+diff --git a/tools/releasetools/common.py b/tools/releasetools/common.py
+index 499e8c2..07e99c7 100755
+--- a/tools/releasetools/common.py
++++ b/tools/releasetools/common.py
+@@ -1236,7 +1236,7 @@ PARTITION_TYPES = { "yaffs2": "MTD", "mtd": "MTD",
+ 
+ def GetTypeAndDevice(mount_point, info):
+   fstab = info["fstab"]
+-  if fstab:
++  if fstab and mount_point in fstab:
+     return PARTITION_TYPES[fstab[mount_point].fs_type], fstab[mount_point].device
+   else:
+     return None

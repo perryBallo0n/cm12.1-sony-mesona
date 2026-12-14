@@ -1,0 +1,16 @@
+diff --git a/wipowerif/src/wipower.c b/wipowerif/src/wipower.c
+index aa2ce6f..43e2e99 100644
+--- a/wipowerif/src/wipower.c
++++ b/wipowerif/src/wipower.c
+@@ -66,7 +66,11 @@ unsigned char gCurrentLimit;
+ timer_t  wp_data_timer;
+ /* adv_inst is captured during MultiAdvertiser and
+ ** need to track same for wipower instance */
++#if (defined(BLE_INCLUDED) && BLE_INCLUDED == TRUE)
+ extern UINT8 wipower_inst_id;
++#else
++static UINT8 wipower_inst_id = 0xFF;
++#endif
+ 
+ char power_removal_event[] = {0x17, 0x00};
+ void dispatch_wp_events (UINT16 len, char* p_param);
