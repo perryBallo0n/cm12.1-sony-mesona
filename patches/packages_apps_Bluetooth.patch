@@ -1,0 +1,79 @@
+diff --git a/src/com/android/bluetooth/opp/BluetoothOppNotification.java b/src/com/android/bluetooth/opp/BluetoothOppNotification.java
+index adfeeb6..aaf1e68 100644
+--- a/src/com/android/bluetooth/opp/BluetoothOppNotification.java
++++ b/src/com/android/bluetooth/opp/BluetoothOppNotification.java
+@@ -423,9 +423,10 @@ class BluetoothOppNotification {
+ 
+             Intent intent = new Intent(Constants.ACTION_LIST);
+             intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+             intent.setDataAndNormalize(Uri.parse(BluetoothShare.CONTENT_URI + "/" + item.id));
+ 
+-            b.setContentIntent(PendingIntent.getBroadcast(mContext, 0, intent, 0));
++            b.setContentIntent(PendingIntent.getBroadcast(mContext, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT));
+             mNotificationMgr.notify(item.id, b.getNotification());
+         }
+     }
+@@ -515,12 +516,14 @@ class BluetoothOppNotification {
+                     outboundFailNumber);
+             intent = new Intent(Constants.ACTION_OPEN_OUTBOUND_TRANSFER);
+             intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+             outNoti.color = mContext.getResources().getColor(
+                     com.android.internal.R.color.system_notification_accent_color);
+             outNoti.setLatestEventInfo(mContext, title, caption, PendingIntent.getBroadcast(
+                     mContext, 0, intent, 0));
+             intent = new Intent(Constants.ACTION_COMPLETE_HIDE);
+             intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+             outNoti.deleteIntent = PendingIntent.getBroadcast(mContext, 0, intent, 0);
+             outNoti.when = timeStamp;
+             mNotificationMgr.notify(NOTIFICATION_ID_OUTBOUND, outNoti);
+@@ -571,12 +574,14 @@ class BluetoothOppNotification {
+                     inboundFailNumber);
+             intent = new Intent(Constants.ACTION_OPEN_INBOUND_TRANSFER);
+             intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+             inNoti.color = mContext.getResources().getColor(
+                     com.android.internal.R.color.system_notification_accent_color);
+             inNoti.setLatestEventInfo(mContext, title, caption, PendingIntent.getBroadcast(
+                     mContext, 0, intent, 0));
+             intent = new Intent(Constants.ACTION_COMPLETE_HIDE);
+             intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+             inNoti.deleteIntent = PendingIntent.getBroadcast(mContext, 0, intent, 0);
+             inNoti.when = timeStamp;
+             mNotificationMgr.notify(NOTIFICATION_ID_INBOUND, inNoti);
+@@ -628,6 +633,7 @@ class BluetoothOppNotification {
+ 
+                 Intent intent = new Intent(Constants.ACTION_INCOMING_FILE_CONFIRM);
+                 intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++                intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+                 intent.setDataAndNormalize(contentUri);
+ 
+                 n.when = timeStamp;
+@@ -638,10 +644,11 @@ class BluetoothOppNotification {
+                     Log.e(TAG, "Resource not found");
+                 }
+                 n.setLatestEventInfo(mContext, title, caption, PendingIntent.getBroadcast(mContext, 0,
+-                        intent, 0));
++                        intent, PendingIntent.FLAG_UPDATE_CURRENT));
+ 
+                 intent = new Intent(Constants.ACTION_HIDE);
+                 intent.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
++                intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+                 intent.setDataAndNormalize(contentUri);
+                 n.deleteIntent = PendingIntent.getBroadcast(mContext, 0, intent, 0);
+ 
+diff --git a/src/com/android/bluetooth/opp/BluetoothOppObexServerSession.java b/src/com/android/bluetooth/opp/BluetoothOppObexServerSession.java
+index e62e9d5..05c2d36 100644
+--- a/src/com/android/bluetooth/opp/BluetoothOppObexServerSession.java
++++ b/src/com/android/bluetooth/opp/BluetoothOppObexServerSession.java
+@@ -434,6 +434,7 @@ public class BluetoothOppObexServerSession extends ServerRequestHandler implemen
+ 
+         if (needConfirm) {
+             Intent in = new Intent(BluetoothShare.INCOMING_FILE_CONFIRMATION_REQUEST_ACTION);
++            in.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+             in.setClassName(Constants.THIS_PACKAGE_NAME, BluetoothOppReceiver.class.getName());
+             mContext.sendBroadcast(in);
+         }
